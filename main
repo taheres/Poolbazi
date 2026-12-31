@@ -17,13 +17,13 @@ jobs:
       - name: Checkout Project
         uses: actions/checkout@v4
 
-      - name: Setup Java 17
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle 8.9
+      - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
@@ -32,36 +32,26 @@ jobs:
         id: project
         shell: bash
         run: |
-          echo "Searching for Gradle project..."
-
-          PROJECT_DIR=$(find . \
-            -type f \
-            \( -name "settings.gradle.kts" -o -name "settings.gradle" \) \
+          PROJECT_DIR=$(find . -type f \
+            \( -name settings.gradle.kts -o -name settings.gradle \) \
             -not -path "*/.gradle/*" \
             -printf '%h\n' | head -n 1)
 
           if [ -z "$PROJECT_DIR" ]; then
-            echo "ERROR: Gradle settings file not found!"
-            echo "Repository files:"
-            find . -maxdepth 4 -type f | sort | head -200
+            echo "ERROR: No settings.gradle(.kts) found."
+            find . -maxdepth 5 -type f | sort
             exit 1
           fi
 
-          echo "Project found at: $PROJECT_DIR"
+          echo "Found project: $PROJECT_DIR"
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
 
-      - name: Check Android Module
+      - name: Verify Android Module
         run: |
           cd "${{ steps.project.outputs.project_dir }}"
+          test -f app/build.gradle.kts || test -f app/build.gradle
 
-          if [ ! -f "app/build.gradle.kts" ] && \
-             [ ! -f "app/build.gradle" ]; then
-            echo "ERROR: Android app module not found!"
-            find . -maxdepth 3 -type f | sort
-            exit 1
-          fi
-
-      - name: Build Debug APK
+      - name: Compile Debug APK
         run: |
           cd "${{ steps.project.outputs.project_dir }}"
           gradle --no-daemon clean assembleDebug
@@ -70,7 +60,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Nebard-Ezhdehayan-APK
-          path: |
-            ${{ steps.project.outputs.project_dir }}/app/build/outputs/apk/debug/*.apk
+          path: ${{ steps.project.outputs.project_dir }}/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-          retention-days: 30
