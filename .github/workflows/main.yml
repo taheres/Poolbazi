@@ -28,16 +28,20 @@ jobs:
         with:
           gradle-version: '8.9'
 
+
       - name: Extract Project ZIP
         run: |
-          if [ ! -f "Poolbazi.zip" ]; then
-            echo "ERROR: Poolbazi.zip not found!"
+          if [ ! -f "Poolbazi_fixed_kotlin.zip" ]; then
+            echo "ERROR: Corrected ZIP not found!"
             ls -la
             exit 1
           fi
 
           mkdir -p extracted_project
-          unzip -q Poolbazi.zip -d extracted_project
+          unzip -q Poolbazi_fixed_kotlin.zip -d extracted_project
+
+          echo "Corrected project extracted successfully."
+
 
           echo "ZIP extracted successfully."
           find extracted_project -maxdepth 4 -type f | head -100
