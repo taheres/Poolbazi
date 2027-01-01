@@ -8,6 +8,9 @@ on:
       - main
       - master
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Compile Android Project
@@ -28,49 +31,65 @@ jobs:
         with:
           gradle-version: '8.9'
 
-
       - name: Extract Project ZIP
+        shell: bash
         run: |
-          if [ ! -f "Poolbazi_fixed_kotlin.zip" ]; then
-            echo "ERROR: Corrected ZIP not found!"
+          set -e
+
+          ZIP_FILE=$(find . -maxdepth 1 -type f -iname "*.zip" | head -n 1)
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ERROR: No ZIP file found in repository root!"
             ls -la
             exit 1
           fi
 
+          echo "ZIP found: $ZIP_FILE"
+
           mkdir -p extracted_project
-          unzip -q Poolbazi_fixed_kotlin.zip -d extracted_project
-
-          echo "Corrected project extracted successfully."
-
+          unzip -q "$ZIP_FILE" -d extracted_project
 
           echo "ZIP extracted successfully."
-          find extracted_project -maxdepth 4 -type f | head -100
 
       - name: Locate Gradle Project
         id: locate
         shell: bash
         run: |
-          FILE=$(find extracted_project -type f \
-            \( -name settings.gradle.kts -o -name settings.gradle \) \
-            | head -n 1)
+          set -e
 
-          if [ -z "$FILE" ]; then
-            echo "ERROR: Gradle project not found inside ZIP!"
-            find extracted_project -maxdepth 6 -type f | sort
+          SETTINGS=$(find extracted_project -type f \
+            \( -name "settings.gradle.kts" -o -name "settings.gradle" \) \
+            -print -quit)
+
+          if [ -z "$SETTINGS" ]; then
+            echo "ERROR: Gradle settings file not found!"
+            find extracted_project -maxdepth 5 -type f
             exit 1
           fi
 
-          DIR=$(dirname "$FILE")
-          echo "Found project: $DIR"
-          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+          PROJECT_DIR=$(dirname "$SETTINGS")
+
+          echo "Project directory: $PROJECT_DIR"
+          echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
 
       - name: Verify Android Module
+        shell: bash
         run: |
+          set -e
           cd "${{ steps.locate.outputs.dir }}"
-          test -f app/build.gradle.kts || test -f app/build.gradle
+
+          if [ ! -f "app/build.gradle.kts" ] && \
+             [ ! -f "app/build.gradle" ]; then
+            echo "ERROR: Android app module not found!"
+            exit 1
+          fi
+
+          echo "Android module found."
 
       - name: Compile APK
+        shell: bash
         run: |
+          set -e
           cd "${{ steps.locate.outputs.dir }}"
           gradle --no-daemon clean assembleDebug
 
@@ -78,6 +97,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Nebard-Ezhdehayan-APK
-          path: ${{ steps.locate.outputs.dir }}/app/build/outputs/apk/debug/*.apk
+          path: |
+            ${{ steps.locate.outputs.dir }}/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
