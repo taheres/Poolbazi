@@ -23,30 +23,44 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle
+      - name: Setup Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+
+      - name: Extract Project ZIP
+        run: |
+          if [ ! -f "Poolbazi.zip" ]; then
+            echo "ERROR: Poolbazi.zip not found!"
+            ls -la
+            exit 1
+          fi
+
+          mkdir -p extracted_project
+          unzip -q Poolbazi.zip -d extracted_project
+
+          echo "ZIP extracted successfully."
+          find extracted_project -maxdepth 4 -type f | head -100
 
       - name: Locate Gradle Project
         id: locate
         shell: bash
         run: |
-          FILE=$(find . -type f \
+          FILE=$(find extracted_project -type f \
             \( -name settings.gradle.kts -o -name settings.gradle \) \
-            -not -path '*/.gradle/*' | head -n 1)
+            | head -n 1)
 
           if [ -z "$FILE" ]; then
-            echo "Gradle settings file not found!"
-            find . -maxdepth 5 -type f | sort
+            echo "ERROR: Gradle project not found inside ZIP!"
+            find extracted_project -maxdepth 6 -type f | sort
             exit 1
           fi
 
           DIR=$(dirname "$FILE")
-          echo "Project directory: $DIR"
+          echo "Found project: $DIR"
           echo "dir=$DIR" >> "$GITHUB_OUTPUT"
 
-      - name: Verify Android Project
+      - name: Verify Android Module
         run: |
           cd "${{ steps.locate.outputs.dir }}"
           test -f app/build.gradle.kts || test -f app/build.gradle
